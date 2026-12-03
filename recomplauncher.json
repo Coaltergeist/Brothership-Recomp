@@ -21,7 +21,14 @@
       "id": "keys",
       "label": "Your Nintendo Switch prod.keys",
       "role": "key",
-      "shared": "switch.prod-keys"
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "keys"
+          ]
+        }
+      ]
     }
   ],
   "prepare": {
@@ -36,8 +43,7 @@
       "--keys",
       "{input:keys}"
     ],
-    "label": "Building the game from your files (about 10-15 minutes, longer on a Steam Deck)",
-    "timeout": 7200
+    "label": "Building the game from your files (about 10-15 minutes, longer on a Steam Deck)"
   },
   "start": {
     "program": [
