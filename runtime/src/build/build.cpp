@@ -797,6 +797,7 @@ int DefaultJobs() {
 } // namespace
 
 std::string DefaultDir() {
+    if (const std::string data = options::LauncherData(); !data.empty()) return (fs::path(data) / "build").string();
 #ifdef _WIN32
     const std::string base = Env("LOCALAPPDATA");
     return (fs::path(base.empty() ? "." : base) / "brothership-recomp" / "build").string();
@@ -947,6 +948,9 @@ int Command(bool launcher) {
     const bool ready = Ready(&why);
     if (ready && SeedMarked()) {
         std::printf("The game is built and up to date: %s\n", p.module.c_str());
+        // (a launcher's setup step runs again after every release: same copy, mods and tools - nxgame.id's id - and
+        // the shader cache made, so nothing to do; RecompLauncher reads this line as "already built")
+        if (launcher) std::printf("progress 1 Already built\n");
         return 0;
     }
     if (ready) std::printf("Building the shader cache (the game is built)\n  build folder: %s\n", p.dir.c_str());

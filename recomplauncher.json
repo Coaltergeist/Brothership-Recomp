@@ -29,10 +29,12 @@
       "BrothershipRecomp.exe",
       "BrothershipRecomp-x86_64.AppImage"
     ],
+    "done": [
+      "{data}/build/nxgame.id"
+    ],
     "args": [
       "--prepare",
-      "--game",
-      "{input:game}",
+      "--game={input:game}",
       "--keys",
       "{input:keys}"
     ],
@@ -46,12 +48,8 @@
     ],
     "args": [
       "--play",
-      "--game",
-      "{input:game}"
-    ],
-    "env": {
-      "RT_SETTINGS": "{install}/settings.ini"
-    }
+      "--game={input:game}"
+    ]
   },
   "config": [
     {
@@ -59,23 +57,18 @@
       "format": "ini",
       "file": [
         {
-          "path": "{install}/settings.ini"
+          "path": "{data}/settings.ini"
         }
       ]
     }
   ],
   "saves": [
-    "{local}/brothership-recomp/save",
-    "{config}/brothership-recomp/save"
+    "{data}/save"
   ],
   "folders": {
     "logs": [
       {
-        "path": "{local}/brothership-recomp",
-        "if": "{local}/brothership-recomp/nxrt.log"
-      },
-      {
-        "path": "{config}/brothership-recomp"
+        "path": "{data}"
       }
     ]
   },

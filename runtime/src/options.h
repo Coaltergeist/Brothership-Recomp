@@ -46,8 +46,13 @@ bool Write();
 /// written either way.
 bool Debug();
 
-/// The per-user folder: %LOCALAPPDATA%\brothership-recomp on Windows, $XDG_CONFIG_HOME (~/.config)/brothership-recomp
-/// elsewhere. RT_SETTINGS=<file> names another settings file (tests).
+/// RecompLauncher's data folder for this game ({data}: RECOMPLAUNCHER_DATA, when RECOMPLAUNCHER=1), else "". The game
+/// and its setup step (--prepare) keep everything there under the launcher: the settings, saves, log, caches, mods
+/// and the build (build::DefaultDir), so moving, backing up or uninstalling the game takes all of it.
+std::string LauncherData();
+
+/// The per-user folder: LauncherData() under RecompLauncher, else %LOCALAPPDATA%\brothership-recomp on Windows,
+/// $XDG_CONFIG_HOME (~/.config)/brothership-recomp elsewhere. RT_SETTINGS=<file> names another settings file (tests).
 std::string UserDir();
 std::string SettingsPath();
 
