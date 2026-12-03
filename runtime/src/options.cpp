@@ -191,7 +191,14 @@ bool Debug() {
     return v && std::strcmp(v, "on") == 0;
 }
 
+std::string LauncherData() {
+    const char* launcher = Env("RECOMPLAUNCHER");
+    const char* data = Env("RECOMPLAUNCHER_DATA");
+    return launcher && data && std::strcmp(launcher, "1") == 0 ? data : "";
+}
+
 std::string UserDir() {
+    if (const std::string data = LauncherData(); !data.empty()) return data; // (RecompLauncher: its {data}, all in one place)
 #ifdef _WIN32
     const char* base = Env("LOCALAPPDATA");
     return base ? (std::filesystem::path(base) / "brothership-recomp").string() : "brothership-recomp";

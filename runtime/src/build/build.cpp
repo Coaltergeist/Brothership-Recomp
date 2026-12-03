@@ -797,6 +797,7 @@ int DefaultJobs() {
 } // namespace
 
 std::string DefaultDir() {
+    if (const std::string data = options::LauncherData(); !data.empty()) return (fs::path(data) / "build").string();
 #ifdef _WIN32
     const std::string base = Env("LOCALAPPDATA");
     return (fs::path(base.empty() ? "." : base) / "brothership-recomp" / "build").string();

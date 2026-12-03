@@ -11,7 +11,8 @@
 //                    (rtld, main, subsdk*, sdk, main.npdm, compressed as dumped or hactool's --uncompressed copies)
 //                    and romfs/
 //   the build folder RT_BUILD_DIR (a player option), default %LOCALAPPDATA%\brothership-recomp\build (Windows),
-//                    $XDG_DATA_HOME (~/.local/share)/brothership-recomp/build: gen/ (the lift: C, image.bin,
+//                    $XDG_DATA_HOME (~/.local/share)/brothership-recomp/build, under RecompLauncher
+//                    <RECOMPLAUNCHER_DATA>/build (options::LauncherData): gen/ (the lift: C, image.bin,
 //                    symbols.txt), obj/ (objects, kept: an update compiles only changed files), the module
 //                    (nxgame.dll / libnxgame.so), nxgame.id, timings.txt, build.log
 //   the tools        RT_BUILD_TOOLS, else tools/ beside the executable (tools/make_toolchain.sh fills it: nxrecomp,
