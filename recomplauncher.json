@@ -21,7 +21,14 @@
       "id": "keys",
       "label": "Your Nintendo Switch prod.keys",
       "role": "key",
-      "shared": "switch.prod-keys"
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "keys"
+          ]
+        }
+      ]
     }
   ],
   "prepare": {
