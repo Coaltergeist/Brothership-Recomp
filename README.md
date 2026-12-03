@@ -61,6 +61,9 @@ attach `nxrt.log`, `build\build.log` and `build\unpack.log` from there (they nev
 Settings, saves and the log live in `~/.config/brothership-recomp`, the build in `~/.local/share/brothership-recomp`
 (the zip's `README.txt` has the details).
 
+Installed with [RecompLauncher](https://recomplauncher.com/game/brothership-recomp), all of it (settings, saves, the
+log, the caches and the build) lives in the game's own `recompdata` folder instead, on Windows and Linux alike.
+
 ## No game content
 
 This repository contains **no Nintendo code, assets or keys**, and never will. To play you need your own copy of
