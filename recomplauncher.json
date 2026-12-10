@@ -6,9 +6,15 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your Mario & Luigi: Brothership dump, version 1.0.1: the folder with the base game and the update (.nsp files), or an unpacked dump (exefs and romfs).",
+      "label": "Your Mario & Luigi: Brothership dump, version 1.0.1: a .nup with the base game and the 1.0.1 update in it (no keys needed), or the folder with the base game and the update (.nsp files, with keys), or an unpacked dump (exefs and romfs).",
       "role": "game",
       "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "nup"
+          ]
+        },
         {
           "type": "folder",
           "requires": [
@@ -21,7 +27,14 @@
       "id": "keys",
       "label": "Your Nintendo Switch prod.keys",
       "role": "key",
-      "shared": "switch.prod-keys"
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "keys"
+          ]
+        }
+      ]
     }
   ],
   "prepare": {
@@ -33,11 +46,9 @@
       "--prepare",
       "--game",
       "{input:game}",
-      "--keys",
-      "{input:keys}"
+      "--keys={input:keys}"
     ],
-    "label": "Building the game from your files (about 10-15 minutes, longer on a Steam Deck)",
-    "timeout": 7200
+    "label": "Building the game from your files (about 10-15 minutes, longer on a Steam Deck)"
   },
   "start": {
     "program": [
