@@ -25,7 +25,7 @@ D=$F/AppDir
 RUNTIME=$REPO/tools/appimage/runtime-x86_64
 OUT=$REPO/dist/BrothershipRecomp-x86_64.AppImage
 FRAME_RATE_MOD="[60FPS v1.0.1]" # (runtime/src/mods.h kFrameRateMod)
-OWN=(lifter runtime tools/hactool-build linux)
+OWN=(lifter runtime tools/hactool-build linux third_party/zstd)
 SUBS=(third_party/drippu third_party/fmt third_party/glslang third_party/boost third_party/SDL third_party/imgui
       third_party/ooz third_party/hactool)
 [ -f "$RUNTIME" ] || [ "${APPDIR_ONLY:-0}" = 1 ] || { echo "no $RUNTIME: the AppImage project's type-2 static runtime (github.com/AppImage/type2-runtime, releases: runtime-x86_64)"; exit 1; }
