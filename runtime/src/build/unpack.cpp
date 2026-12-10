@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../platform/platform.h"
+#include "nup.h"
 
 namespace fs = std::filesystem;
 
@@ -84,10 +85,11 @@ std::vector<fs::path> NspFiles(const std::string& source) {
     return files;
 }
 
-/// What the unpacked folder was made from: each .nsp's name and size (<game>/unpacked.txt).
+/// What the unpacked folder was made from: each .nsp's name and size, or the .nup's (<game>/unpacked.txt).
 std::string Stamp(const std::string& source) {
     std::string s;
     std::error_code ec;
+    if (IsNup(source)) return fs::path(source).filename().string() + " " + std::to_string(fs::file_size(fs::path(source), ec)) + "\n";
     for (const fs::path& f : NspFiles(source)) s += f.filename().string() + " " + std::to_string(fs::file_size(f, ec)) + "\n";
     return s;
 }
@@ -188,7 +190,7 @@ uint64_t TreeSize(const fs::path& dir) {
 } // namespace
 
 bool IsPacked(const std::string& source) {
-    return !source.empty() && !NspFiles(source).empty();
+    return !source.empty() && (IsNup(source) || !NspFiles(source).empty());
 }
 
 bool UnpackNeeded(const std::string& source, const std::string& game) {
@@ -199,6 +201,13 @@ bool UnpackNeeded(const std::string& source, const std::string& game) {
 bool Unpack(const UnpackArgs& a, const std::function<void(double, const char*)>& progress,
             const std::atomic<bool>& cancel, std::string* why) {
     std::error_code ec;
+    // a .nup: unencrypted, so no keys and no hactool (nup.h)
+    if (IsNup(a.source)) {
+        if (!UnpackNup(a.source, a.game, a.log, progress, cancel, why)) return false;
+        std::ofstream(fs::path(a.game) / "unpacked.txt", std::ios::binary | std::ios::trunc) << Stamp(a.source);
+        progress(1.0, "Unpacked");
+        return true;
+    }
     // the files: the base game (the largest program) and its update (the next, with a ticket), as dumped
     std::vector<Nsp> nsps;
     for (const fs::path& f : NspFiles(a.source)) {

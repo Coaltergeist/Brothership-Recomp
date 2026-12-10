@@ -111,7 +111,7 @@ const std::vector<Option>& All() {
          "en-US"}, // (the game's 14, by its per-language assets; am's GetDesiredLanguage answers it)
         {"RT_DEBUG", "Debug mode", "off|on", "Off|On", "off"}, // (the FPS box, F7-F10: Debug())
         {"RT_MODS", "Mods", "<mod>[,<mod>...]|all|none", nullptr, "none"},
-        {"RT_GAME_DIR", "Game files", "<folder>", nullptr, ""},   // (the dump: exefs/ + romfs/, build/build.h)
+        {"RT_GAME_DIR", "Game files", "<folder>", nullptr, ""},   // (the dump: exefs/ + romfs/, .nsp files or a .nup, build/build.h)
         {"RT_KEYS", "Keys", "<folder>", nullptr, ""},             // (the folder with prod.keys: unpacking .nsp files)
         {"RT_BUILD_DIR", "Build folder", "<folder>", nullptr, ""}, // ("": build::DefaultDir())
     };

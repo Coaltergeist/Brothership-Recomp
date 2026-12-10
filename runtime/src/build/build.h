@@ -9,7 +9,8 @@
 //   the game files   RT_GAME_DIR (a player option): a folder of .nsp files (the base game + its update, unpacked with
 //                    RT_KEYS - the keys folder - into <build folder>/game: unpack.h), or an unpacked dump: exefs/
 //                    (rtld, main, subsdk*, sdk, main.npdm, compressed as dumped or hactool's --uncompressed copies)
-//                    and romfs/
+//                    and romfs/; or a .nup file (the base game and its update in one unencrypted file, unpacked
+//                    into <build folder>/game without keys: nup.h)
 //   the build folder RT_BUILD_DIR (a player option), default %LOCALAPPDATA%\brothership-recomp\build (Windows),
 //                    $XDG_DATA_HOME (~/.local/share)/brothership-recomp/build: gen/ (the lift: C, image.bin,
 //                    symbols.txt), obj/ (objects, kept: an update compiles only changed files), the module
@@ -30,8 +31,8 @@ namespace rt::build {
 
 /// The player's paths (from the options).
 struct Paths {
-    std::string source, keys;            // RT_GAME_DIR as chosen (an unpacked dump, or a folder of .nsp files), RT_KEYS
-    bool packed = false;                 // `source` holds .nsp files: unpacked into <dir>/game (unpack.h)
+    std::string source, keys;            // RT_GAME_DIR as chosen (an unpacked dump, a folder of .nsp files or a .nup), RT_KEYS
+    bool packed = false;                 // `source` holds .nsp files or is a .nup: unpacked into <dir>/game (unpack.h)
     std::string game, dir;               // the unpacked game (may be empty: not chosen yet), RT_BUILD_DIR or its default
     std::string gen, obj, module, id_file, log;
     std::string image, symbols;          // the lift's image.bin and symbols.txt (the runtime's arguments)
