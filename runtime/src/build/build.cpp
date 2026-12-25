@@ -24,6 +24,7 @@
 #include "../rt.h"
 #include "../seed/extract.h"
 #include "flags.h"
+#include "nup.h"
 #include "unpack.h"
 #include "nxrt_toolchain_id.h" // NXRT_TOOLCHAIN_ID (runtime/cmake/toolchain_id.cmake)
 
@@ -223,7 +224,7 @@ bool MakePlan(Plan& p, std::string* why) {
         return false;
     }
     if (p.paths.packed && UnpackNeeded(p.paths.source, p.paths.game)) {
-        if (why) *why = p.paths.keys.empty() ? "Choose your keys (Settings: Keys), then build: the game files are unpacked first."
+        if (why) *why = p.paths.keys.empty() && !IsNup(p.paths.source) ? "Choose your keys (Settings: Keys), then build: the game files are unpacked first."
                                            : "The game files are unpacked and built when you build.";
         return false;
     }
@@ -507,11 +508,11 @@ bool Run(int jobs, Steps steps) {
         return Shaders(p, jobs, timings, t0, fail, cancelled);
     }
 
-    // 0. The player's .nsp files unpacked, when the Game files folder holds those (unpack.h)
+    // 0. The player's .nsp files unpacked, when the Game files folder holds those, or their .nup (unpack.h)
     if (where.packed && UnpackNeeded(where.source, where.game)) {
         const Tools t = FindTools();
         if (!t.problem.empty()) return fail(t.problem);
-        if (!Exists(t.hactool)) return fail("The builder's tools are incomplete (" + t.hactool.string() + " is missing): reinstall.");
+        if (!IsNup(where.source) && !Exists(t.hactool)) return fail("The builder's tools are incomplete (" + t.hactool.string() + " is missing): reinstall.");
         Set(Stage::kUnpack, "Unpacking the game files");
         const auto unpack_start = Clock::now();
         Note("unpack: %s -> %s", where.source.c_str(), where.game.c_str());
@@ -813,7 +814,7 @@ Paths Where() {
     p.keys = Opt("RT_KEYS");
     p.dir = Opt("RT_BUILD_DIR");
     if (p.dir.empty()) p.dir = DefaultDir();
-    p.packed = IsPacked(p.source); // (.nsp files: unpacked into the build folder's game/)
+    p.packed = IsPacked(p.source); // (.nsp files or a .nup: unpacked into the build folder's game/)
     p.game = p.packed ? (fs::path(p.dir) / "game").string() : p.source;
     const fs::path dir = p.dir, game = p.game;
     p.gen = (dir / "gen").string();

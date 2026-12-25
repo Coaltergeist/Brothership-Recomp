@@ -27,6 +27,7 @@
 #include "imgui_impl_vulkan.h"
 
 #include "../build/build.h"
+#include "../build/nup.h"
 #include "../build/unpack.h"
 #include "../input.h"
 #include "../mods.h"
@@ -161,23 +162,31 @@ void SizeRow(Screen& s, const options::Option& o) {
 void FolderRow(Screen& s, const options::Option& o) {
     auto& buf = s.folder[o.name]; // (filled from the settings when the screen opens: Run)
     const bool game = std::strcmp(o.name, "RT_GAME_DIR") == 0, keys = std::strcmp(o.name, "RT_KEYS") == 0;
-    const std::string hint = game ? "the folder with your .nsp files" : keys ? "the folder with prod.keys" : build::DefaultDir();
-    const float browse = ImGui::CalcTextSize("Browse").x + ImGui::GetStyle().FramePadding.x * 2;
-    ImGui::SetNextItemWidth(-browse - ImGui::GetStyle().ItemSpacing.x);
+    const std::string hint = game ? "the folder with your .nsp files, or your .nup" : keys ? "the folder with prod.keys" : build::DefaultDir();
+    const float pad = ImGui::GetStyle().FramePadding.x * 2, gap = ImGui::GetStyle().ItemSpacing.x;
+    const float browse = ImGui::CalcTextSize("Browse").x + pad + (game ? ImGui::CalcTextSize(".nup").x + pad + gap : 0.0f);
+    ImGui::SetNextItemWidth(-browse - gap);
     ImGui::InputTextWithHint("##folder", hint.c_str(), buf.data(), buf.size());
     bool take = ImGui::IsItemDeactivatedAfterEdit();
+    static std::string option; // (the dialogs' user data)
+    const auto picked = [](void* name, const char* const* list, int) {
+        if (!list || !list[0]) return; // cancelled, or an error
+        std::lock_guard lock(g_picked_mu);
+        g_picked_option = static_cast<const std::string*>(name)->c_str();
+        g_picked_folder = list[0];
+    };
     ImGui::SameLine();
     if (ImGui::Button("Browse")) {
-        static std::string option; // (the callback's user data)
         option = o.name;
-        SDL_ShowOpenFolderDialog(
-            [](void* name, const char* const* list, int) {
-                if (!list || !list[0]) return; // cancelled, or an error
-                std::lock_guard lock(g_picked_mu);
-                g_picked_option = static_cast<const std::string*>(name)->c_str();
-                g_picked_folder = list[0];
-            },
-            &option, window::Sdl(), buf[0] ? buf.data() : nullptr, false);
+        SDL_ShowOpenFolderDialog(picked, &option, window::Sdl(), buf[0] ? buf.data() : nullptr, false);
+    }
+    if (game) { // (the game as one .nup file: unencrypted, no keys - build/nup.h)
+        ImGui::SameLine();
+        if (ImGui::Button(".nup")) {
+            static const SDL_DialogFileFilter filter{"NUP package (.nup)", "nup"};
+            option = o.name;
+            SDL_ShowOpenFileDialog(picked, &option, window::Sdl(), &filter, 1, nullptr, false);
+        }
     }
     {
         std::lock_guard lock(g_picked_mu);
@@ -195,7 +204,7 @@ void FolderRow(Screen& s, const options::Option& o) {
         const std::filesystem::path exefs = std::filesystem::path(typed) / "exefs";
         if (game && !typed.empty() && !build::IsPacked(typed) && !std::filesystem::exists(exefs / "main", ec) &&
             !std::filesystem::exists(exefs / "main.bin", ec)) {
-            problem = "No .nsp files here";
+            problem = "No .nsp files or .nup here";
         }
         if (keys && !typed.empty() && !std::filesystem::exists(std::filesystem::path(typed) / "prod.keys", ec) &&
             std::filesystem::path(typed).filename() != "prod.keys") {
@@ -242,7 +251,7 @@ void BuildPage(Screen& s) {
     const bool running = build::Running();
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextDisabled("Game files: %s", paths.source.empty() ? "not chosen (Settings)" : paths.source.c_str());
-    if (paths.packed) ImGui::TextDisabled("Keys: %s", paths.keys.empty() ? "not chosen (Settings)" : paths.keys.c_str());
+    if (paths.packed && !build::IsNup(paths.source)) ImGui::TextDisabled("Keys: %s", paths.keys.empty() ? "not chosen (Settings)" : paths.keys.c_str());
     ImGui::TextDisabled("Build folder: %s", paths.dir.c_str());
     ImGui::Spacing();
     if (running) {

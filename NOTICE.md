@@ -17,6 +17,10 @@ License version 3 or later ([LICENSE](LICENSE)).
 | [hactool](https://github.com/SciresM/hactool) (SciresM) | ISC | unpacking the player's own .nsp files with their own keys (shipped as `tools/hactool.exe`) |
 | [mbed TLS](https://github.com/Mbed-TLS/mbedtls) (in hactool) | Apache-2.0 | hactool's cryptography |
 
+Vendored, not a submodule: `third_party/zstd/` holds [Zstandard](https://github.com/facebook/zstd) v1.5.6's
+single-file decoder (`zstddeclib.c`, made with its `build/single_file_libs/combine.py`, and `zstd.h`), unmodified,
+BSD-3-Clause (its `LICENSE` there), for reading the player's `.nup` package.
+
 ## Code adapted from other projects
 
 - **The 60FPS mod for Mario & Luigi: Brothership** by Fl4sh_#9174 ([github.com/Fl4sh9174](https://github.com/Fl4sh9174),

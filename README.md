@@ -40,6 +40,9 @@ Tested on PCs with NVIDIA and AMD graphics cards (Windows and Linux, including W
 
 ## Installing
 
+Game files can also be one `.nup` file holding the base game and the 1.0.1 update (Settings > Game files, the **.nup**
+button): it is unencrypted, so no keys are needed. Make it from your own dump with [NUP](https://github.com/a55uka/nup).
+
 ### Windows
 
 1. Download `BrothershipRecomp-Windows.zip` from the [releases](../../releases) and unzip it (not into Program Files).
