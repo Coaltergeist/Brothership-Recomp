@@ -62,7 +62,8 @@
     ],
     "env": {
       "RT_SETTINGS": "{install}/settings.ini"
-    }
+    },
+    "opens": "game"
   },
   "config": [
     {
@@ -673,5 +674,10 @@
         "RT_LANGUAGE": "en-US"
       }
     }
-  ]
+  ],
+  "system": {
+    "minimum": {
+      "storage": "~25 GB free disk space while it runs"
+    }
+  }
 }
