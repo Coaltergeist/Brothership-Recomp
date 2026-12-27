@@ -1,9 +1,9 @@
-// The player's dump unpacked: a folder of .nsp files (the base game and its update) and the
-// player's keys -> exefs/ + romfs/ with the update applied, by hactool (third_party/hactool, the release's
-// tools/hactool[.exe]). The base game's program NCA is cut out of its .nsp into a temporary file (hactool reads the
-// update's RomFS patch against it: --basenca), the update's ticket gives its title key (rights-ID crypto: the 16
-// bytes at +0x180 of the .tik, decrypted by hactool with the player's prod.keys). Never logs a key: hactool's output
-// is kept only without lines that hold one.
+// The player's dump unpacked: a folder of .nsp files (the base game and its update; other games' beside them skipped
+// by title ID) and the player's keys -> exefs/ + romfs/ with the update applied, by hactool (third_party/hactool,
+// the release's tools/hactool[.exe]). The base game's program NCA is cut out of its .nsp into a temporary file
+// (hactool reads the update's RomFS patch against it: --basenca), the update's ticket gives its title key (rights-ID
+// crypto: the 16 bytes at +0x180 of the .tik, decrypted by hactool with the player's prod.keys). Never logs a key:
+// hactool's output is kept only without lines that hold one.
 #pragma once
 
 #include <atomic>

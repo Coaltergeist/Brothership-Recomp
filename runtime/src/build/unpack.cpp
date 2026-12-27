@@ -5,6 +5,7 @@
 #include <cctype>
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -23,6 +24,10 @@ std::string Utf8(const fs::path& p) {
     return std::string(s.begin(), s.end());
 }
 
+/// Mario & Luigi: Brothership's title ID; its update's is this | 0x800. A Game files folder is often the player's
+/// whole Switch folder, other games' .nsp files beside ours: only this title's are used.
+constexpr uint64_t kTitleId = 0x01006D0017F7A000ull, kUpdateTitleId = kTitleId | 0x800;
+
 /// A PFS0 container (an .nsp): its files, their offsets counted from the end of the header (16 bytes + 24 per entry
 /// + the string table - not from the file's start: README "1.0.1").
 struct Nsp {
@@ -34,6 +39,7 @@ struct Nsp {
     std::vector<Entry> entries;
     const Entry* program = nullptr; // the largest .nca: the program's (the others: control, legal, meta)
     const Entry* ticket = nullptr;  // the .tik (rights-ID crypto), if any
+    uint64_t title = 0;             // its title ID (TitleOf), 0 when nothing says
 };
 
 bool ReadNsp(const fs::path& file, Nsp& n, std::string* why) {
@@ -82,14 +88,6 @@ std::vector<fs::path> NspFiles(const std::string& source) {
     }
     std::sort(files.begin(), files.end());
     return files;
-}
-
-/// What the unpacked folder was made from: each .nsp's name and size (<game>/unpacked.txt).
-std::string Stamp(const std::string& source) {
-    std::string s;
-    std::error_code ec;
-    for (const fs::path& f : NspFiles(source)) s += f.filename().string() + " " + std::to_string(fs::file_size(f, ec)) + "\n";
-    return s;
 }
 
 std::string ReadText(const fs::path& p) {
@@ -145,23 +143,28 @@ fs::path KeysForHactool(const fs::path& keys, const fs::path& work, std::vector<
     return copy;
 }
 
-/// A ticket's rights ID and encrypted title key as hex (title.keys' line: "<rights id> = <title key>"). The body
-/// follows the signature (its size by the signature type); in it the title key at 0x40, its type at 0x141 (0 common,
-/// 1 personalized: encrypted for one console, which hactool cannot use) and the rights ID at 0x160. False (`why`)
-/// for a damaged or personalized ticket.
-bool ReadTicket(const Nsp& n, std::string& rights, std::string& key, std::string* why) {
+/// The ticket's bytes (`b`, its first 0x400) and where its body starts (after the signature, its size by the
+/// signature type); 0 for a damaged one.
+size_t TicketBody(const Nsp& n, std::vector<uint8_t>& b) {
     std::ifstream t(n.file, std::ios::binary);
     t.seekg(static_cast<std::streamoff>(n.ticket->offset));
-    std::vector<uint8_t> b(std::min<uint64_t>(n.ticket->size, 0x400));
-    const std::string name = n.file.filename().string();
-    if (b.size() < 4 || !t.read(reinterpret_cast<char*>(b.data()), static_cast<std::streamsize>(b.size()))) {
-        return *why = "Damaged ticket in " + name, false;
-    }
+    b.assign(std::min<uint64_t>(n.ticket->size, 0x400), 0);
+    if (b.size() < 4 || !t.read(reinterpret_cast<char*>(b.data()), static_cast<std::streamsize>(b.size()))) return 0;
     uint32_t sig;
     std::memcpy(&sig, b.data(), 4);
     const size_t body = sig == 0x10000 || sig == 0x10003 ? 0x240 : sig == 0x10001 || sig == 0x10004 ? 0x140
                         : sig == 0x10002 || sig == 0x10005 ? 0x80 : 0;
-    if (!body || b.size() < body + 0x170) return *why = "Damaged ticket in " + name, false;
+    return body && b.size() >= body + 0x170 ? body : 0;
+}
+
+/// A ticket's rights ID and encrypted title key as hex (title.keys' line: "<rights id> = <title key>"). In the body
+/// (TicketBody) the title key at 0x40, its type at 0x141 (0 common, 1 personalized: encrypted for one console, which
+/// hactool cannot use) and the rights ID at 0x160. False (`why`) for a damaged or personalized ticket.
+bool ReadTicket(const Nsp& n, std::string& rights, std::string& key, std::string* why) {
+    std::vector<uint8_t> b;
+    const size_t body = TicketBody(n, b);
+    const std::string name = n.file.filename().string();
+    if (!body) return *why = "Damaged ticket in " + name, false;
     if (b[body + 0x141] != 0) {
         return *why = name + " has a personalized ticket (tied to one console). Dump it again with the dumper's option "
                              "to remove console-specific data.", false;
@@ -185,6 +188,97 @@ uint64_t TreeSize(const fs::path& dir) {
     return total;
 }
 
+/// A title ID in a file's name ("Game [01006D0017F7A000][v0].nsp", the dumpers' and shops' naming): a run of exactly
+/// 16 hex digits starting with 01. 0 when there is none.
+uint64_t NamedTitle(const fs::path& file) {
+    const std::string s = Utf8(file.filename());
+    for (size_t i = 0; i < s.size();) {
+        size_t run = 0;
+        while (i + run < s.size() && std::isxdigit(static_cast<unsigned char>(s[i + run]))) ++run;
+        if (run == 16 && s.compare(i, 2, "01") == 0) return std::stoull(s.substr(i, 16), nullptr, 16);
+        i += std::max<size_t>(run, 1);
+    }
+    return 0;
+}
+
+/// An .nsp's title ID: its ticket's rights ID (the title ID, then the key generation: an eShop dump's base and every
+/// update have a ticket), else its file name's. 0 when neither says (a cartridge dump's base, renamed).
+uint64_t TitleOf(const Nsp& n) {
+    if (n.ticket) {
+        std::vector<uint8_t> b;
+        if (const size_t body = TicketBody(n, b)) {
+            uint64_t title = 0;
+            for (size_t i = 0; i < 8; ++i) title = title << 8 | b[body + 0x160 + i];
+            if (title) return title;
+        }
+    }
+    return NamedTitle(n.file);
+}
+
+std::string Hex16(uint64_t v) {
+    char b[17];
+    std::snprintf(b, sizeof b, "%016llX", static_cast<unsigned long long>(v));
+    return b;
+}
+
+/// The Game files folder's .nsp files sorted out: the base game and its update, other games' skipped.
+struct Picked {
+    std::vector<Nsp> nsps; // this title's (or saying no title ID), the largest program first
+    const Nsp* base = nullptr;
+    const Nsp* update = nullptr;
+    std::vector<std::string> skipped; // other games' files, by name
+};
+
+/// Only this title's files (kTitleId, kUpdateTitleId: TitleOf; one whose ID nothing says counts as ours - a file named
+/// for another game is skipped unread). The base: the largest program not the update's; the update: the one with the
+/// update's ID, else the next largest saying no ID. False (`why`) when there is no base or a file of ours is damaged.
+bool PickNsps(const std::string& source, Picked& p, std::string* why) {
+    const auto ours = [](uint64_t title) { return !title || title == kTitleId || title == kUpdateTitleId; };
+    for (const fs::path& f : NspFiles(source)) {
+        if (!ours(NamedTitle(f))) {
+            p.skipped.push_back(Utf8(f.filename()));
+            continue;
+        }
+        Nsp n;
+        if (!ReadNsp(f, n, why)) return false;
+        n.title = TitleOf(n);
+        if (!ours(n.title)) {
+            p.skipped.push_back(Utf8(f.filename()));
+            continue;
+        }
+        p.nsps.push_back(std::move(n));
+    }
+    std::sort(p.nsps.begin(), p.nsps.end(), [](const Nsp& x, const Nsp& y) { return x.program->size > y.program->size; });
+    for (const Nsp& n : p.nsps) {
+        if (!p.base && n.title == kTitleId) p.base = &n;
+        if (!p.update && n.title == kUpdateTitleId) p.update = &n;
+    }
+    for (const Nsp& n : p.nsps) { // (files saying no title ID: the base when none says it is, then the update)
+        if (!n.title && !p.base) p.base = &n;
+        else if (!n.title && !p.update && &n != p.base) p.update = &n;
+    }
+    if (p.base) return true;
+    if (p.nsps.empty() && p.skipped.empty()) return *why = "No .nsp files in " + source + ".", false;
+    std::string others;
+    for (const std::string& s : p.skipped) others += (others.empty() ? " Other games' files skipped: " : ", ") + s;
+    *why = "No Mario & Luigi: Brothership base game .nsp in " + source + " (title ID " + Hex16(kTitleId) +
+           (p.update ? "; only its update is there" : "") + ")." + (others.empty() ? "" : others + ".");
+    return false;
+}
+
+/// What the unpacked folder was made from: the base's and the update's names and sizes (<game>/unpacked.txt).
+std::string Stamp(const Picked& p) {
+    std::vector<fs::path> files;
+    for (const Nsp* n : {p.base, p.update}) {
+        if (n) files.push_back(n->file);
+    }
+    std::sort(files.begin(), files.end());
+    std::string s;
+    std::error_code ec;
+    for (const fs::path& f : files) s += f.filename().string() + " " + std::to_string(fs::file_size(f, ec)) + "\n";
+    return s;
+}
+
 } // namespace
 
 bool IsPacked(const std::string& source) {
@@ -193,23 +287,20 @@ bool IsPacked(const std::string& source) {
 
 bool UnpackNeeded(const std::string& source, const std::string& game) {
     std::error_code ec;
-    return !fs::exists(fs::path(game) / "exefs" / "main", ec) || ReadText(fs::path(game) / "unpacked.txt") != Stamp(source);
+    Picked p;
+    std::string why;
+    if (!PickNsps(source, p, &why)) return true; // (Unpack says why)
+    return !fs::exists(fs::path(game) / "exefs" / "main", ec) || ReadText(fs::path(game) / "unpacked.txt") != Stamp(p);
 }
 
 bool Unpack(const UnpackArgs& a, const std::function<void(double, const char*)>& progress,
             const std::atomic<bool>& cancel, std::string* why) {
     std::error_code ec;
-    // the files: the base game (the largest program) and its update (the next, with a ticket), as dumped
-    std::vector<Nsp> nsps;
-    for (const fs::path& f : NspFiles(a.source)) {
-        Nsp n;
-        if (!ReadNsp(f, n, why)) return false;
-        nsps.push_back(std::move(n));
-    }
-    if (nsps.empty()) return *why = "No .nsp files in " + a.source + ".", false;
-    std::sort(nsps.begin(), nsps.end(), [](const Nsp& x, const Nsp& y) { return x.program->size > y.program->size; });
-    const Nsp& base = nsps[0];
-    const Nsp* update = nsps.size() > 1 ? &nsps[1] : nullptr;
+    // the files: the base game and its update, as dumped (PickNsps: other games' beside them skipped)
+    Picked picked;
+    if (!PickNsps(a.source, picked, why)) return false;
+    const Nsp& base = *picked.base;
+    const Nsp* update = picked.update;
     fs::path keys = a.keys;
     if (fs::is_directory(keys, ec)) keys /= "prod.keys";
     if (a.keys.empty() || !fs::exists(keys, ec)) return *why = "Choose your keys first (Settings: Keys - the folder with prod.keys).", false;
@@ -257,6 +348,9 @@ bool Unpack(const UnpackArgs& a, const std::function<void(double, const char*)>&
     std::string note; // (the log's first line: the keys cut to 32 digits, by name)
     for (const std::string& n : fixed) note += (note.empty() ? "keys: 34 hex digits cut to 32 (a dumper's extra byte): " : ", ") + n;
     if (!note.empty()) note += "\n";
+    for (size_t i = 0; i < picked.skipped.size(); ++i) {
+        note += (i ? ", " : "skipped (not Mario & Luigi: Brothership): ") + picked.skipped[i] + (i + 1 == picked.skipped.size() ? "\n" : "");
+    }
     std::vector<std::string> args{a.hactool, "-k", Utf8(hactool_keys), "--exefsdir=" + Utf8(fs::path(a.game) / "exefs"),
                                   "--romfsdir=" + Utf8(fs::path(a.game) / "romfs")};
     // The title keys: --titlekey reaches only the NCA named last, so the base (with --basenca) finds its own in
@@ -314,7 +408,7 @@ bool Unpack(const UnpackArgs& a, const std::function<void(double, const char*)>&
         fs::remove_all(fs::path(a.game), ec);
         return false;
     }
-    std::ofstream(fs::path(a.game) / "unpacked.txt", std::ios::binary | std::ios::trunc) << Stamp(a.source);
+    std::ofstream(fs::path(a.game) / "unpacked.txt", std::ios::binary | std::ios::trunc) << Stamp(picked);
     progress(1.0, "Unpacked");
     return true;
 }
