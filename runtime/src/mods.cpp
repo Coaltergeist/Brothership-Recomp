@@ -116,6 +116,11 @@ std::vector<std::string> Folders() {
     return folders;
 }
 
+std::string PatchesFolder() {
+    const char* d = std::getenv("RT_PATCHES_DIR");
+    return d && *d ? d : (fs::path(options::UserDir()) / "patches").string();
+}
+
 bool HasRomfs(const std::string& name) {
     std::error_code ec;
     return fs::is_directory(Dir() / name / "romfs", ec);
