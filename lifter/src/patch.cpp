@@ -226,6 +226,34 @@ std::vector<PatchFile> LoadPatches(const std::string& path) {
 
 namespace {
 
+constexpr u64 kPage = 0x1000;
+
+// Atmosphère's loader maps an NSO's segments in whole pages, so the zero fill after the code up to its page's end
+// is executable too: the usual home of a cheat's or mod's code cave. The code segment whose padding holds
+// [off, off + n), if no other segment overlaps it.
+Segment* CodePadding(Image& m, u64 off, u64 n) {
+    for (Segment& s : m.segments) {
+        const u64 end = s.offset + s.file_size, page_end = (end + kPage - 1) & ~(kPage - 1);
+        if (!s.exec || off < end || off + n > page_end) continue;
+        for (const Segment& o : m.segments) {
+            if (&o != &s && o.offset < off + n && off < o.offset + std::max(o.file_size, o.mem_size)) return nullptr;
+        }
+        return &s;
+    }
+    return nullptr;
+}
+
+// A baked write in the padding (CodePadding): the segment grows over it (whole words), so discovery and the
+// emitter take it for code like the rest.
+void GrowCode(Image& m, Segment& s, u64 end) {
+    end = (end + 3) & ~3ULL;
+    if (end <= s.offset + s.file_size) return;
+    if (m.text_end == s.offset + s.file_size) m.text_end = end;
+    s.file_size = end - s.offset;
+    s.mem_size = std::max(s.mem_size, s.file_size);
+    if (m.mem.size() < end) m.mem.resize(end, 0);
+}
+
 // ApplyPatches and RecordMods: `record` null applies the writes to the modules, otherwise records them (the
 // file's mod from mod_of).
 std::string Process(const std::vector<PatchFile>& patches, std::vector<Image>& modules,
@@ -264,6 +292,18 @@ std::string Process(const std::vector<PatchFile>& patches, std::vector<Image>& m
                 const u64 off = w.ips_offset - header;
                 for (const Segment& s : m->segments) {
                     if (off >= s.offset && off + n <= s.offset + s.file_size) seg = &s;
+                }
+                if (!seg) {
+                    if (Segment* pad = CodePadding(*m, off, n)) {
+                        if (record) {
+                            std::snprintf(buf, sizeof buf, ": the write at %s+0x%llx is in the padding after its code (a code "
+                                          "cave): it cannot be switched at run time (bake it in with --patch)",
+                                          m->name.c_str(), (unsigned long long)off);
+                            throw std::runtime_error(pf.path + buf);
+                        }
+                        GrowCode(*m, *pad, off + n);
+                        seg = pad;
+                    }
                 }
             }
             if (!seg) {

@@ -207,11 +207,21 @@ std::map<std::string, fs::path> LiftedMods(const Tools& t) {
     return out;
 }
 
+/// The patch sets baked in (nxrecomp --patch): the patches folder's (mods::PatchesFolder), by name.
+std::map<std::string, fs::path> BakedPatches() {
+    std::map<std::string, fs::path> out;
+    std::error_code ec;
+    for (const auto& e : fs::directory_iterator(fs::path(mods::PatchesFolder()), ec)) {
+        if (e.is_directory() && HasPatches(e.path())) out[e.path().filename().string()] = e.path();
+    }
+    return out;
+}
+
 struct Plan {
     Tools tools;
     Paths paths;
     std::vector<Module> modules;
-    std::map<std::string, fs::path> mods;
+    std::map<std::string, fs::path> mods, patches;
     std::string id;
 };
 
@@ -249,20 +259,26 @@ bool MakePlan(Plan& p, std::string* why) {
         return false;
     }
     p.mods = LiftedMods(p.tools);
+    p.patches = BakedPatches();
     Hash h;
     h.Add(kTarget);
     for (const std::string& f : LiftFlags()) h.Add(f);
     for (const Module& m : p.modules) h.Add(m.file.stem().string() + " " + m.build_id);
-    for (const auto& [name, dir] : p.mods) {
-        h.Add("mod " + name);
-        std::vector<fs::path> files;
-        std::error_code ec;
-        for (const auto& e : fs::recursive_directory_iterator(dir / "exefs", ec)) {
-            if (e.is_regular_file()) files.push_back(e.path());
+    // each mod's and patch set's exefs files, by path and contents
+    const auto add_files = [&h](const std::string& kind, const std::map<std::string, fs::path>& sets) {
+        for (const auto& [name, dir] : sets) {
+            h.Add(kind + " " + name);
+            std::vector<fs::path> files;
+            std::error_code ec;
+            for (const auto& e : fs::recursive_directory_iterator(dir / "exefs", ec)) {
+                if (e.is_regular_file()) files.push_back(e.path());
+            }
+            std::sort(files.begin(), files.end());
+            for (const fs::path& f : files) h.Add(Slashed(fs::relative(f, dir, ec))), h.Add(ReadFile(f));
         }
-        std::sort(files.begin(), files.end());
-        for (const fs::path& f : files) h.Add(Slashed(fs::relative(f, dir, ec))), h.Add(ReadFile(f));
-    }
+    };
+    add_files("mod", p.mods);
+    add_files("patch", p.patches);
     const Module& main = *std::find_if(p.modules.begin(), p.modules.end(),
                                        [](const Module& m) { return m.file.stem() == "main"; });
     p.id = std::string(NXRT_TOOLCHAIN_ID) + "-" + main.build_id.substr(0, 16) + "-" + h.Text();
@@ -553,10 +569,13 @@ bool Run(int jobs, Steps steps) {
         args.push_back("-o");
         args.push_back(Utf8(gen));
         for (const std::string& f : LiftFlags()) args.push_back(f);
+        for (const auto& [name, dir] : p.patches) args.push_back("--patch"), args.push_back(Utf8(dir));
         for (const auto& [name, mod] : p.mods) args.push_back("--mod"), args.push_back(Utf8(mod));
-        std::string mods;
+        std::string mods, patches;
         for (const auto& [name, mod] : p.mods) mods += (mods.empty() ? "" : ", ") + name;
-        Note("lift: %zu modules, mods: %s", p.modules.size(), mods.empty() ? "none" : mods.c_str());
+        for (const auto& [name, dir] : p.patches) patches += (patches.empty() ? "" : ", ") + name;
+        Note("lift: %zu modules, mods: %s, patches (baked in, %s): %s", p.modules.size(), mods.empty() ? "none" : mods.c_str(),
+             mods::PatchesFolder().c_str(), patches.empty() ? "none" : patches.c_str());
         const double lift_estimate = timings.count("lift") ? timings["lift"] : kDefaultLift;
         // the compile's share, when every object is to be made (a first build): known before the lift
         bool fresh = true;

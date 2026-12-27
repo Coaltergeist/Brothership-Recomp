@@ -23,6 +23,12 @@ const std::vector<std::string>& Enabled(const std::vector<std::string>& built);
 /// The mods folder, and its mod folders by name (the start screen lists them).
 std::string Folder();
 std::vector<std::string> Folders();
+
+/// The patches folder (RT_PATCHES_DIR, default: options::UserDir()/patches): one folder per patch set in the mods'
+/// layout (<name>/exefs/*.pchtxt | *.ips), baked into the build (nxrecomp --patch) rather than switched at run
+/// time - for patches a run-time mod cannot be: ones that add branches or code (a cheat's code cave). Always on;
+/// a change to them is a new build.
+std::string PatchesFolder();
 /// Whether mod folder `name` has romfs/ files, or exefs/ patches (which only work when lifted in: nxrecomp --mod).
 bool HasRomfs(const std::string& name);
 bool HasExefs(const std::string& name);
