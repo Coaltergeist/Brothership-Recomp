@@ -34,7 +34,22 @@ game's code and prepares its shaders on your computer (about 10-15 minutes on a 
 - The Steam Deck runs the game at 30 fps; 60 is not reached there.
 - A few busy scenes (large crowds, some cutscenes) run below 60 fps even on fast PCs.
 - About 0.5 % of the game's shaders are prepared the first time they are needed: a short stutter then.
-- Cheat files (Atmosphere) do not work: they patch the Switch's machine code, which a recompiled game no longer runs.
+- Cheat files (Atmosphere) do not work as they are: they patch the Switch's machine code while the game runs, and a
+  recompiled game no longer runs it. Code-patch cheats can be rewritten as a baked-in patch (see Patches).
+
+## Patches
+
+Exefs patches (`.pchtxt` or `<build id>.ips`, for the 1.0.1 `main`) can be compiled into the game: put each set in
+its own folder, `patches/<Name>/exefs/`, in the user folder (`%LOCALAPPDATA%\brothership-recomp` on Windows,
+`~/.config/brothership-recomp` on Linux; or set `RT_PATCHES_DIR`), then **Build**. They are always on; a change to
+them makes the next Build lift the game again. Unlike mods, a patch may add
+branches and code, including a code cave in the zero fill after `main`'s code up to its page end. Two rules for a
+cave, since the game is recompiled ahead of time:
+
+- Don't branch from the cave back into the middle of a game function: that splits the function and can cut a
+  `switch` off from its jump table. Call the cave with `bl` and `ret` from it (where the function saved `x30`), or
+  end the cave with a copy of the game's instructions up to its `ret`.
+- Load constants with `mov`/`movk`, not `ldr` from a literal pool.
 
 Tested on PCs with NVIDIA and AMD graphics cards (Windows and Linux, including Wayland) and on the Steam Deck.
 
